@@ -1,0 +1,76 @@
+name: BridgeDb mapping files
+description: >
+  Downloads the current BridgeDb file lists (gene.json and other.json) from
+  data.bridgedb.org, writes fileNames.config and fileDownloads.config from
+  them, and restores the shared cache of .bridge files. The cache key is
+  derived from fileDownloads.config (file names and download URLs), so a new
+  BridgeDb release gives a new key. This action only restores the cache;
+  saving it is left to the scheduled workflow on main.
+
+inputs:
+  config-dir:
+    description: >
+      Folder (relative to the workspace) where gene.json, other.json,
+      fileNames.config and fileDownloads.config are written.
+    required: false
+    default: .
+  bridge-dir:
+    description: >
+      Folder for the .bridge files. Keep the default: the cache only matches
+      when every workflow uses exactly the same path.
+    required: false
+    default: ~/bridgedb
+
+outputs:
+  cache-hit:
+    description: "'true' if the cache for the current file list was found"
+    value: ${{ steps.restore.outputs.cache-hit }}
+  cache-key:
+    description: Cache key for the current file list
+    value: ${{ steps.key.outputs.key }}
+  bridge-dir:
+    description: Folder with the .bridge files
+    value: ${{ inputs.bridge-dir }}
+
+runs:
+  using: composite
+  steps:
+    - name: Download BridgeDb file lists
+      shell: bash
+      working-directory: ${{ github.workspace }}/${{ inputs.config-dir }}
+      run: |
+        set -euo pipefail
+        for f in gene.json other.json; do
+          curl -fsSL --retry 5 --retry-delay 5 -o "$f" "https://data.bridgedb.org/$f"
+          # fail here, not later with an empty file list and a wrong cache key
+          jq -e '.mappingFiles | length > 0' "$f" > /dev/null
+        done
+
+        # same format as scripts/meta-data-action/configGenerator.sh
+        jq -r '.mappingFiles | .[] | "\(.species)=\(.file)"' gene.json | tr -d ' ' > fileNames.config
+        jq -r '.mappingFiles | .[] | "\(.type)=\(.file)"' other.json | tr -d ' ' >> fileNames.config
+        jq -r '.mappingFiles | .[] | "\(.file)=\(.downloadURL)"' gene.json | tr -d ' ' > fileDownloads.config
+        jq -r '.mappingFiles | .[] | "\(.file)=\(.downloadURL)"' other.json | tr -d ' ' >> fileDownloads.config
+
+        echo "BridgeDb files:"
+        cat fileDownloads.config
+
+    - name: Compute cache key
+      id: key
+      shell: bash
+      run: |
+        echo "key=bridgedb-${{ hashFiles(format('{0}/fileDownloads.config', inputs.config-dir)) }}" >> "$GITHUB_OUTPUT"
+
+    - name: Restore BridgeDb cache
+      id: restore
+      uses: actions/cache/restore@v6
+      with:
+        path: ${{ inputs.bridge-dir }}
+        key: ${{ steps.key.outputs.key }}
+
+    - name: Create bridge folder
+      shell: bash
+      run: |
+        mkdir -p ${{ inputs.bridge-dir }}
+        echo "cache key: ${{ steps.key.outputs.key }}, hit: '${{ steps.restore.outputs.cache-hit }}'"
+        ls -l ${{ inputs.bridge-dir }}
