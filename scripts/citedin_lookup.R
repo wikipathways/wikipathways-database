@@ -46,15 +46,24 @@ pmc2doi <- function(pmcids){
   dois
 }
 
-updateCitedIn<-function(from_date=NULL){
-  ci.path = './downstream/citedin_lookup.yml'  
+#' Write the cited-in list to the YAML file, sorted by key.
+writeCitedIn <- function(ci.yml, ci.path){
+  ci.yml <- ci.yml[sort(names(ci.yml))] #keep sorted
+  write("---", ci.path, append = F)
+  write(yaml::as.yaml(ci.yml), ci.path, append = T)
+  write("---", ci.path, append = T)
+}
+
+updateCitedIn<-function(from_date=NULL, batch_size=500){
+  ci.path = './downstream/citedin_lookup.yml'
   ci.yml = yaml::read_yaml(ci.path)
-  
+
   if(is.null(from_date))
     from_date = ci.yml$last_run
 
   wpid.list = list.dirs("./pathways",FALSE,FALSE) # c("WP4725")
-  for (p in wpid.list){
+  for (i in seq_along(wpid.list)){
+    p <- wpid.list[i]
     q = paste0('https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pmc&term=wikipathways+AND+',
                p,'+AND+(',from_date,'[pdat]:3000[pdat])&retmode=json')
     res <- httr::GET(url=URLencode(q), config = httr::config(connecttimeout = 60))
@@ -97,14 +106,17 @@ updateCitedIn<-function(from_date=NULL){
       }
     }
     Sys.sleep(1) #API rate limit
-  }
-  
-  ci.yml$last_run = format(Sys.time(), "%Y/%m/%d")
-  ci.yml <- ci.yml[sort(names(ci.yml))] #keep sorted
-  write("---", ci.path, append = F)
-  write(yaml::as.yaml(ci.yml), ci.path, append = T)
-  write("---", ci.path, append = T)
 
+    # save progress after each batch; last_run is left unchanged so that an
+    # interrupted run does not make the next run skip unprocessed pathways
+    if (i %% batch_size == 0 && i < length(wpid.list)){
+      writeCitedIn(ci.yml, ci.path)
+      cat(sprintf("saved after %i of %i pathways\n", i, length(wpid.list)))
+    }
+  }
+
+  ci.yml$last_run = format(Sys.time(), "%Y/%m/%d")
+  writeCitedIn(ci.yml, ci.path)
 }
                        
 # Run the function when called by GH Action:
