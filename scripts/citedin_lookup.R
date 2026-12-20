@@ -19,6 +19,33 @@ library(RJSONIO)
 library(yaml)
 library(httr)
 
+#' Map PMCIDs to DOIs with the NCBI PMC ID Converter API.
+#'
+#' @param pmcids character vector of PMCIDs (e.g., "PMC10821526")
+#' @return named character vector (names are the PMCIDs) of lower-case DOIs,
+#' NA where no DOI is known or the lookup failed
+pmc2doi <- function(pmcids){
+  dois <- setNames(rep(NA_character_, length(pmcids)), pmcids)
+  for (chunk in split(pmcids, ceiling(seq_along(pmcids) / 200))){ # API max: 200 ids
+    q <- paste0("https://pmc.ncbi.nlm.nih.gov/tools/idconv/api/v1/articles/",
+                "?format=json&tool=wikipathways_citedin&ids=",
+                paste(chunk, collapse = ","))
+    res <- tryCatch(httr::GET(url = q, config = httr::config(connecttimeout = 60)),
+                    error = function(e) NULL)
+    if (!is.null(res) && httr::status_code(res) == 200){
+      records <- RJSONIO::fromJSON(rawToChar(res$content))[["records"]]
+      for (r in records){
+        if (!is.null(r[["doi"]]) && r[["pmcid"]] %in% pmcids)
+          dois[[r[["pmcid"]]]] <- tolower(r[["doi"]])
+      }
+    } else {
+      warning("PMCID to DOI lookup failed for: ", paste(chunk, collapse = ", "))
+    }
+    Sys.sleep(1) #API rate limit
+  }
+  dois
+}
+
 updateCitedIn<-function(from_date=NULL){
   ci.path = './downstream/citedin_lookup.yml'  
   ci.yml = yaml::read_yaml(ci.path)
@@ -39,6 +66,16 @@ updateCitedIn<-function(from_date=NULL){
     if(ids.len > 0){
       pmcids <- lapply(ids, function(id) list(link=paste0("PMC",id)))
       novel.pmcids <- setdiff(unlist(pmcids),unlist(ci.yml[[p]]))
+      if(length(novel.pmcids) > 0){
+        # skip PMCIDs of articles already listed by their DOI
+        known.links <- tolower(unlist(lapply(ci.yml[[p]], function(x) x$link)))
+        dois <- pmc2doi(novel.pmcids)
+        known.doi <- !is.na(dois) & dois %in% known.links
+        if (any(known.doi))
+          cat(sprintf("  already listed by DOI: %s\n",
+                      paste(names(dois)[known.doi], dois[known.doi], sep = " = ", collapse = ", ")))
+        novel.pmcids <- novel.pmcids[!known.doi]
+      }
       if(length(novel.pmcids) > 0){
         novel.yml <- list()
         for (n in novel.pmcids){
