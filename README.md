@@ -28,4 +28,4 @@ The GitHub actions specifiy versions for various tools and resources. Developers
  Finally, our own tools and resources will require updates. These might include:
  * meta-data-action jar
  * SyncAction jar
- * Caches of bridgedb files
+ * BridgeDb mapping files: these no longer need manual updates. The shared action in `.github/actions/bridgedb` reads the current file lists from https://data.bridgedb.org/ (`gene.json` and `other.json`), and its cache key follows those lists. The `scheduled_bridge_cache.yml` workflow (weekly, and on BridgeDb data updates) downloads and caches the files on `main`. The other workflows only restore that cache, and download just the files they need if it is missing. Old caches can be deleted under Actions → Caches.
