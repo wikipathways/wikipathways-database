@@ -13,7 +13,10 @@ authors:
 - DeSl
 - AlexanderPico
 - Eweitz
-citedin: ''
+citedin:
+- link: PMC12425154
+  title: 'The FAIR AOP roadmap for 2025: Advancing findability, accessibility, interoperability,
+    and re-usability of adverse outcome pathways (2025)'
 communities: []
 description: The synthesis of methionine and cysteine (among other sulfur-containing
   compounds) from sulfate, ATP, NADPH, and serine.

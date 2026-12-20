@@ -24,6 +24,25 @@ citedin:
 - link: 10.1016/j.forsciint.2016.06.027
   title: Simultaneous time course analysis of multiple markers based on DNA microarray
     in incised wound in skeletal muscle for wound aging (2016)
+- link: PMC13047045
+  title: Hepatic radiofrequency ablation induces widespread cellular activation throughout
+    the liver (2026)
+- link: PMC11888900
+  title: Early clinical outcomes and molecular smooth muscle cell phenotyping using
+    a prophylactic aortic arch replacement strategy in Loeys-Dietz syndrome (2023)
+- link: PMC10872342
+  title: 9S1R nullomer peptide induces mitochondrial pathology, metabolic suppression,
+    and enhanced immune cell infiltration, in triple-negative breast cancer mouse
+    model (2024)
+- link: PMC10865170
+  title: Extracellular miRNAs in the serum and feces of mice exposed to high‑dose
+    radiation (2024)
+- link: PMC10350184
+  title: Nullomer peptide increases immune cell infiltration and reduces tumor metabolism
+    in triple negative breast cancer mouse model (2023)
+- link: PMC10234682
+  title: Meeting abstracts from the 11th edition of the European conference on Rare
+    Diseases & Orphan Products (ECRD) 2022 (2023)
 communities: []
 description: 'Integrins are receptors that mediate attachment between a cell and the
   tissues surrounding it, which may be other cells or the extracellular matrix (ECM).

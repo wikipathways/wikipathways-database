@@ -44,6 +44,11 @@ citedin:
 - link: 10.3390/nu17050757
   title: Isoschaftoside in Fig Leaf Tea Alleviates Nonalcoholic Fatty Liver Disease
     in Mice via the Regulation of Macrophage Polarity (2025)
+- link: PMC10767877
+  title: 'WikiPathways 2024: next generation pathway database (2024)'
+- link: PMC10234682
+  title: Meeting abstracts from the 11th edition of the European conference on Rare
+    Diseases & Orphan Products (ECRD) 2022 (2023)
 communities: []
 description: 'Statins inhibit endogenous cholesterol production by competitive inhibition
   of HMG-CoA reductase (HMGCR), the enzyme that catalyzes conversion of HMG-CoA to

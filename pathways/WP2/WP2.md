@@ -16,7 +16,10 @@ authors:
 - Eweitz
 - Mkutmon
 - Khanspers
-citedin: ''
+citedin:
+- link: PMC10234682
+  title: Meeting abstracts from the 11th edition of the European conference on Rare
+    Diseases & Orphan Products (ECRD) 2022 (2023)
 communities: []
 description: 'The pathway of valine biosynthesis is a four-step pathway that shares
   all of its steps with the parallel pathway of isoleucine biosynthesis (https://www.wikipathways.org/pathways/WP250.html).

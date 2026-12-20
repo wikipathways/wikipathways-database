@@ -36,6 +36,12 @@ citedin:
 - link: PMC11191590
   title: 'The Known and Unknown: Investigating the Carcinogenic Potential of Plastic
     Additives (2024)'
+- link: PMC11290717
+  title: Identification of Key Genes Associated with Polycystic Ovarian Syndrome and
+    Endometrial and Ovarian Cancer through Bioinformatics (2024)
+- link: PMC10234682
+  title: Meeting abstracts from the 11th edition of the European conference on Rare
+    Diseases & Orphan Products (ECRD) 2022 (2023)
 communities:
 - CPTAC
 - ONTOX
