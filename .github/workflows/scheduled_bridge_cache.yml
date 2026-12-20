@@ -45,26 +45,6 @@ jobs:
             wget -O meta-data-action-1.1.4-jar-with-dependencies.jar https://github.com/wikipathways/meta-data-action/releases/download/v1.1.4/meta-data-action-1.1.4-jar-with-dependencies.jar
           fi
 
-
-      - name: Cache and install dependencies
-        uses: actions/cache@v6
-        id: cache
-        with:
-          path: ${{ github.workspace }}/wikipathways-database/Hs_Derby_Ensembl_111.bridge
-          key: ${{ runner.os }}-java-Hs_Derby_Ensembl_111
-          restore-keys: |
-            ${{ runner.os }}-java-Hs_Derby_Ensembl_111
-            ${{ runner.os }}-java-Hs_Derby_Ensembl_
-                
-      - if: steps.cache.outputs.cache-hit != 'true'
-        name: Install deps
-        run: |
-          mkdir -p "${{ github.workspace }}/wikipathways-database"
-          cd "${{ github.workspace }}/wikipathways-database"
-          if [ ! -e ./Hs_Derby_Ensembl_111.bridge ]; then
-            wget -O Hs_Derby_Ensembl_111.bridge https://zenodo.org/record/14779056/files/Hs_Derby_Ensembl_111.bridge?download=1
-          fi
-
       - name: Get BridgeDb file lists and restore the bridge cache
         id: bridgedb
         uses: ./.github/actions/bridgedb

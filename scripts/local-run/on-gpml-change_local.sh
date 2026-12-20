@@ -199,8 +199,15 @@ done
 ##############################
 echo "6. ACTION: homologyConversion"
 # NOTE: requires Java 8 
-if [ ! -e ./Hs_Derby_Ensembl_111.bridge ]; then
-    wget -O Hs_Derby_Ensembl_111.bridge "https://zenodo.org/record/7781913/files/Hs_Derby_Ensembl_111.bridge?download=1"
+# the human BridgeDb file named in autorun.properties, download URL from BridgeDb
+hsFile="$(sed -n 's/^source.gene.mapping.db=//p' scripts/homology-converter/properties/autorun.properties)"
+if [ ! -e "./$hsFile" ]; then
+    hsURL="$(curl -fsSL https://data.bridgedb.org/gene.json | jq -r --arg f "$hsFile" '.mappingFiles[] | select(.file==$f) | .downloadURL')"
+    if [ -z "$hsURL" ]; then
+        echo "$hsFile is not in https://data.bridgedb.org/gene.json: update autorun.properties" >&2
+        exit 1
+    fi
+    wget -O "$hsFile" "$hsURL"
 fi
 
 for f in ${changed_gpmls[@]}; do
