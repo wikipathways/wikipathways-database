@@ -90,10 +90,10 @@ updateCitedIn<-function(from_date=NULL){
             rvest::html_node(xpath=".//article-title") %>%
             rvest::html_text()
           t <- paste0(article_title, " (",year,")")
-          novel.yml <- append(novel.yml, list(link=n, title=t))
+          novel.yml[[length(novel.yml) + 1]] <- list(link=n, title=t)
           Sys.sleep(1) #API rate limit
         }
-        ci.yml[[p]] <- append(ci.yml[[p]],list(novel.yml))
+        ci.yml[[p]] <- c(ci.yml[[p]], novel.yml)
       }
     }
     Sys.sleep(1) #API rate limit
