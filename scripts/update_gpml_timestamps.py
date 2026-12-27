@@ -34,7 +34,7 @@ def gpml_files_for_wpids(repo_dir, wpids):
     return files
 
 
-def locally_changed_gpml_files(repo_dir):
+def locally_changed_gpml_files(repo_dir, editors=None):
     result = subprocess.run(
         ["git", "status", "--porcelain=v1", "--untracked-files=all", "--", "pathways"],
         cwd=repo_dir,
@@ -49,9 +49,40 @@ def locally_changed_gpml_files(repo_dir):
         if " -> " in path_text:
             path_text = path_text.split(" -> ", 1)[1]
         path = repo_dir / path_text
-        if path.suffix == ".gpml" and path.is_file():
-            files.append(path)
+        if path.suffix != ".gpml" or not path.is_file():
+            continue
+        # "M ": modified in the index, with no further changes in the working tree
+        if line[:2] == "M " and has_updated_attributes(repo_dir, path, path_text, editors):
+            print(f"skipping {path}: attributes already updated and staged")
+            continue
+        files.append(path)
     return files
+
+
+def has_updated_attributes(repo_dir, path, path_text, editors=None):
+    """Check if Version, Last-Modified, and Author are already updated relative to HEAD.
+
+    Author only needs to list the given editors: it does not change when an editor
+    already was an author.
+    """
+    head_content = subprocess.run(
+        ["git", "show", f"HEAD:{path_text}"],
+        cwd=repo_dir,
+        check=True,
+        capture_output=True,
+    ).stdout.decode("utf-8")
+    old = parse_pathway_tag(head_content, path)[2]
+    new = parse_pathway_tag(path.read_bytes().decode("utf-8"), path)[2]
+
+    timestamp = new.get("Last-Modified")
+    if timestamp == old.get("Last-Modified") or new.get("Version") == old.get("Version"):
+        return False
+    if new.get("Version") != f"{path.stem}_r{timestamp}":
+        return False
+    if editors:
+        names = parse_author_list(new.get("Author", "[]"), path)
+        return all(editor in names for editor in editors)
+    return True
 
 
 def find_pathway_tag_span(content, path):
@@ -68,6 +99,15 @@ def find_pathway_tag_span(content, path):
     if end == -1:
         raise ValueError(f"No root Pathway element found in {path}")
     return start, end + 1
+
+
+def parse_pathway_tag(content, path):
+    """Return the start and end of the root Pathway tag, and the tag as an element."""
+    start, end = find_pathway_tag_span(content, path)
+    try:
+        return start, end, ET.fromstring(content[start:end] + "</Pathway>")
+    except ET.ParseError as e:
+        raise ValueError(f"Could not parse root Pathway element in {path}: {e}")
 
 
 def parse_author_list(value, path):
@@ -119,13 +159,7 @@ def timestamp_argument(value):
 
 def update_pathway_attributes(path, editors=None, timestamp=None):
     content = path.read_bytes().decode("utf-8")
-    start, end = find_pathway_tag_span(content, path)
-    pathway_tag = content[start:end]
-
-    try:
-        pathway_element = ET.fromstring(pathway_tag + "</Pathway>")
-    except ET.ParseError as e:
-        raise ValueError(f"Could not parse root Pathway element in {path}: {e}")
+    start, end, pathway_element = parse_pathway_tag(content, path)
 
     if pathway_element.tag.startswith("{"):
         ET.register_namespace("", pathway_element.tag[1:pathway_element.tag.index("}")])
@@ -174,7 +208,8 @@ def update_pathway_attributes(path, editors=None, timestamp=None):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Update timestamps in locally changed GPML pathway files."
+        description="Update timestamps in locally changed GPML pathway files. Files for "
+        "which the updated attributes are already staged are skipped, unless --wpid is used."
     )
     parser.add_argument(
         "--editor",
@@ -204,7 +239,7 @@ def main():
     if args.wpid:
         paths = gpml_files_for_wpids(repo_dir, args.wpid)
     else:
-        paths = locally_changed_gpml_files(repo_dir)
+        paths = locally_changed_gpml_files(repo_dir, editors=args.editor)
 
     for path in paths:
         update_pathway_attributes(path, editors=args.editor, timestamp=args.timestamp)
