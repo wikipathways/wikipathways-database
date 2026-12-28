@@ -46,6 +46,34 @@ pmc2doi <- function(pmcids){
   dois
 }
 
+#' Search PubMed Central, retrying when NCBI gives no usable answer.
+#'
+#' @param q (String) the esearch query URL
+#' @param waits seconds to wait before each new try
+#' @return list of PMC ids (may be empty), or NULL when every try failed
+searchPMC <- function(q, waits = c(5, 15, 30, 60)){
+  for (try in seq_len(length(waits) + 1)){
+    res <- tryCatch(httr::GET(url=URLencode(q),
+                              config = httr::config(connecttimeout = 60),
+                              httr::timeout(120)),
+                    error = function(e) e)
+    if (inherits(res, "error")){
+      problem <- conditionMessage(res)
+    } else {
+      body <- tryCatch(rawToChar(res$content), error = function(e) "")
+      result <- tryCatch(RJSONIO::fromJSON(body)[["esearchresult"]],
+                         error = function(e) NULL)
+      if (httr::status_code(res) == 200 && "idlist" %in% names(result))
+        return(as.list(result[["idlist"]]))
+      problem <- paste0("HTTP ", httr::status_code(res), ", ",
+                        gsub("\\s+", " ", substr(body, 1, 300)))
+    }
+    cat(sprintf("  try %i failed: %s\n", try, problem))
+    if (try <= length(waits)) Sys.sleep(waits[try])
+  }
+  NULL
+}
+
 #' Write the cited-in list to the YAML file, sorted by key.
 writeCitedIn <- function(ci.yml, ci.path){
   ci.yml <- ci.yml[sort(names(ci.yml))] #keep sorted
@@ -62,16 +90,24 @@ updateCitedIn<-function(from_date=NULL, batch_size=500){
     from_date = ci.yml$last_run
 
   wpid.list = list.dirs("./pathways",FALSE,FALSE) # c("WP4725")
+  skipped <- c()
+  failed.in.a.row <- 0
   for (i in seq_along(wpid.list)){
     p <- wpid.list[i]
     q = paste0('https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=pmc&term=wikipathways+AND+',
                p,'+AND+(',from_date,'[pdat]:3000[pdat])&retmode=json')
-    res <- httr::GET(url=URLencode(q), config = httr::config(connecttimeout = 60))
-    res.char <- rawToChar(res$content)
-    res.json <- RJSONIO::fromJSON(res.char)
-    ids <- res.json[['esearchresult']][['idlist']]
+    ids <- searchPMC(q)
+    if (is.null(ids)){
+      skipped <- c(skipped, p)
+      failed.in.a.row <- failed.in.a.row + 1
+      if (failed.in.a.row >= 5)
+        stop("PubMed Central search failed for 5 pathways in a row, giving up")
+      cat(sprintf("%s skipped\n", p))
+    } else {
+      failed.in.a.row <- 0
+      cat(sprintf("%s cited in %i articles\n", p, length(ids)))
+    }
     ids.len <- length(ids)
-    cat(sprintf("%s cited in %i articles\n", p,ids.len ))
     if(ids.len > 0){
       pmcids <- lapply(ids, function(id) list(link=paste0("PMC",id)))
       novel.pmcids <- setdiff(unlist(pmcids),unlist(ci.yml[[p]]))
@@ -115,7 +151,14 @@ updateCitedIn<-function(from_date=NULL, batch_size=500){
     }
   }
 
-  ci.yml$last_run = format(Sys.time(), "%Y/%m/%d")
+  # keep the old last_run when pathways were skipped, so that the next run
+  # searches the same period again
+  if (length(skipped) == 0){
+    ci.yml$last_run = format(Sys.time(), "%Y/%m/%d")
+  } else {
+    cat(sprintf("::warning::PubMed Central search failed for %i pathways, last_run not updated: %s\n",
+                length(skipped), paste(skipped, collapse = ", ")))
+  }
   writeCitedIn(ci.yml, ci.path)
 }
                        
